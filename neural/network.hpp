@@ -16,7 +16,7 @@ namespace neural {
 
     template <class type>
     struct Network {
-        using f_type = function<type,type>;
+        using f_type = activation_f<type>;
 
         protected:
         int _in_size, _out_size, _n_layer, _layer_size;
@@ -44,18 +44,9 @@ namespace neural {
         }
 
         void assign_activation(
-            vvect_t<type>& dst, const vvect_t<type>& x, bool last = false
-        ) const {
-            assert(dst.size() == x.size());
-            auto f = (last? _last_activation : _activation);
-            for (int i = 0; i < dst.size(); i++) {dst[i] = f(x[i]);}
-        }
-        void assign_activation(
             vmatrix_t<type>& dst, const vmatrix_t<type>& x, bool last = false
         ) const {
-            assert(dst.nr() == x.nr() && dst.nc() == x.nc());
-            auto f = (last? _last_activation : _activation);
-            for (int i = 0; i < dst.raw_size(); i++) {dst.raw_at(i) = f(x.raw_at(i));}
+            (last? _last_activation : _activation)(dst, x);
         }
 
         Network(

@@ -17,32 +17,35 @@ vector<TrainingExample<float>> dataset = idx::load_mnist<float>(
 
 TestBatch tests({
     {"mnist subset train", []() {
-        assert(dataset.size() >= 1200);
+        assert(dataset.size() >= 5000);
         auto examples = vector<TrainingExample<float>>(
-            dataset.begin(), dataset.begin() + 3000
+            dataset.begin(), dataset.begin() + 4000
         );
         auto lr_examples = vector<TrainingExample<float>>(
-            dataset.begin(), dataset.begin() + 20
+            dataset.begin(), dataset.begin() + 50
         );
         auto test_examples = vector<TrainingExample<float>>(
-            dataset.begin() + 3000, dataset.begin() + 4000
+            dataset.begin() + 4000, dataset.begin() + 6000
         );
         
-        TrainableNetwork<float> net(784, 10, 3, 64, activation_t::RELU, activation_t::SIGMOID);
-        net.set_default_batch_size(64);
+        TrainableNetwork<float> net(
+            784, 10, 3, 64,
+            activation_t::RELU, activation_t::SIGMOID,
+            loss_t::CROSS_ENTROPY
+        );
         net.init_random();
 
         estimate_t<float> lr_estimate = {NAN, 0.05, 0.5};
         for (int i = 0; i < 2; i++) {
             lr_estimate = net.probe_learning_rate(
-                lr_examples, lr_estimate.lower, lr_estimate.upper, 10, 20
+                lr_examples, lr_estimate.lower, lr_estimate.upper, 10, 50
             );
         }
         cout << "Estimated learning rate: " << lr_estimate.value
             << " in range [" << lr_estimate.lower << ", " << lr_estimate.upper << "]\n";
         const int epochs = 100;
         double t0 = time();
-        vector<float> losses = net.train(examples, lr_estimate.value, epochs);
+        vector<float> losses = net.train(examples, lr_estimate.value, epochs, 5);
         double t1 = time();
         cout << "Training time: " << t1-t0 << "s" << "\n";
 
@@ -55,8 +58,8 @@ TestBatch tests({
         cout << "New data accuracy:" << acc_new << "\n";
 
         assert(losses.back() < losses.front());
-        assert(acc >= 0.93);
-        assert(acc_new >= 0.9);
+        assert(acc >= 0.95);
+        assert(acc_new >= 0.91);
     }}
 });
 

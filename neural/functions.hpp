@@ -21,12 +21,33 @@ namespace neural {
     };
 
     template <class type>
+    using activation_f = function<void, vmatrix_t<type>&, const vmatrix_t<type>&>;
+
+    // ACTIVATION FUNCTIONS
+
+    template <class type>
     inline type relu(type x) {
         return std::max(type(0), x);
     }
     template <class type>
     inline type relu_d(type x) {
         return x > 0? type(1) : type(0);
+    }
+    template <class type>
+    inline void assign_relu(vmatrix_t<type>& dst, const vmatrix_t<type>& x) {
+        assert(dst.nr() == x.nr() && dst.nc() == x.nc());
+        #pragma omp simd
+        for (int i = 0; i < dst.raw_size(); i++) {
+            dst.raw_at(i) = relu(x.raw_at(i));
+        }
+    }
+    template <class type>
+    inline void assign_relu_d(vmatrix_t<type>& dst, const vmatrix_t<type>& x) {
+        assert(dst.nr() == x.nr() && dst.nc() == x.nc());
+        #pragma omp simd
+        for (int i = 0; i < dst.raw_size(); i++) {
+            dst.raw_at(i) = relu_d(x.raw_at(i));
+        }
     }
 
     template <class type>
@@ -38,6 +59,22 @@ namespace neural {
         double enx = std::exp(double(-x));
         return enx / sq(1+enx);
     }
+    template <class type>
+    inline void assign_sigmoid(vmatrix_t<type>& dst, const vmatrix_t<type>& x) {
+        assert(dst.nr() == x.nr() && dst.nc() == x.nc());
+        for (int i = 0; i < dst.raw_size(); i++) {
+            dst.raw_at(i) = sigmoid(x.raw_at(i));
+        }
+    }
+    template <class type>
+    inline void assign_sigmoid_d(vmatrix_t<type>& dst, const vmatrix_t<type>& x) {
+        assert(dst.nr() == x.nr() && dst.nc() == x.nc());
+        for (int i = 0; i < dst.raw_size(); i++) {
+            dst.raw_at(i) = sigmoid_d(x.raw_at(i));
+        }
+    }
+
+    // LOSS FUNCTIONS
 
     /**
      * Binary cross-entropy of independent logits `z` against targets in [0, 1].
@@ -68,17 +105,17 @@ namespace neural {
     }
 
     template <class type>
-    inline function<type,type> get_activation(activation_t act) {
+    inline activation_f<type> get_activation(activation_t act) {
         switch (act) {
-            case activation_t::RELU: {return relu<type>;}
-            case activation_t::SIGMOID: {return sigmoid<type>;}
+            case activation_t::RELU: {return assign_relu<type>;}
+            case activation_t::SIGMOID: {return assign_sigmoid<type>;}
         }
     }
     template <class type>
-    inline function<type,type> get_activation_d(activation_t act) {
+    inline activation_f<type> get_activation_d(activation_t act) {
         switch (act) {
-            case activation_t::RELU: {return relu_d<type>;}
-            case activation_t::SIGMOID: {return sigmoid_d<type>;}
+            case activation_t::RELU: {return assign_relu_d<type>;}
+            case activation_t::SIGMOID: {return assign_sigmoid_d<type>;}
         }
     }
 }

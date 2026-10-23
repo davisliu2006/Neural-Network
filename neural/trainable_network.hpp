@@ -24,8 +24,9 @@ namespace neural {
             StoredNetwork<type>::set_weight, StoredNetwork<type>::set_bias;
         using StoredNetwork<type>::assign_activation;
         using StoredNetwork<type>::in_size, StoredNetwork<type>::out_size,
-            StoredNetwork<type>::n_layer, StoredNetwork<type>::layer_size,
-            StoredNetwork<type>::default_batch_size;
+            StoredNetwork<type>::n_layer, StoredNetwork<type>::layer_size;
+        using StoredNetwork<type>::default_batch_size,
+            StoredNetwork<type>::set_default_batch_size;
         using StoredNetwork<type>::compute;
 
         protected:
@@ -38,18 +39,9 @@ namespace neural {
 
         public:
         void assign_activation_d(
-            vvect_t<type>& dst, const vvect_t<type>& x, bool last = false
-        ) const {
-            assert(dst.size() == x.size());
-            auto f = (last? _last_activation_d : _activation_d);
-            for (int i = 0; i < dst.size(); i++) {dst[i] = f(x[i]);}
-        }
-        void assign_activation_d(
             vmatrix_t<type>& dst, const vmatrix_t<type>& x, bool last = false
         ) const {
-            assert(dst.nr() == x.nr() && dst.nc() == x.nc());
-            auto f = (last? _last_activation_d : _activation_d);
-            for (int i = 0; i < dst.raw_size(); i++) {dst.raw_at(i) = f(x.raw_at(i));}
+            (last? _last_activation_d : _activation_d)(dst, x);
         }
 
         TrainableNetwork(
@@ -71,6 +63,7 @@ namespace neural {
             if (loss == loss_t::CROSS_ENTROPY) {
                 assert(last_act == activation_t::SIGMOID);
             }
+            set_default_batch_size(64);
         }
 
         void init_random() {
@@ -106,7 +99,8 @@ namespace neural {
         vector<type> train(
             const vector<TrainingExample<type>>& examples,
             type learning_rate,
-            int epochs
+            int epochs,
+            int print_mod = 1
         ) {
             std::cout << "Training on " << examples.size() << " examples..." << std::endl;
             assert(!examples.empty());
@@ -116,15 +110,20 @@ namespace neural {
             vector<type> losses;
             losses.reserve(epochs);
             for (int epoch = 1; epoch <= epochs; epoch++) {
-                std::cout << "Computing epoch " << epoch << "..." << std::endl;
+                if (epoch%print_mod == 0) {
+                    std::cout << "Computing epoch " << epoch << "..." << std::endl;
+                }
                 double t0 = time();
                 compute_gradient(examples);
                 grad *= learning_rate;
                 this->params -= grad;
                 double t1 = time();
-                std::cout << "Epoch: " << epoch << " Loss: " << loss(examples)
-                    << " in " << t1-t0 << "s" << std::endl;
-                losses.push_back(loss(examples));
+                type curr_loss = loss(examples);
+                if (epoch%print_mod == 0) {
+                    std::cout << "Epoch " << epoch << " loss: " << curr_loss
+                        << " in " << t1-t0 << "s" << std::endl;
+                }
+                losses.push_back(curr_loss);
             }
             return losses;
         }
